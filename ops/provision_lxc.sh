@@ -11,6 +11,8 @@
 # Envia para o LXC o HEAD COMMITADO do repo (git archive): commite antes de rodar.
 #
 # Isolamento: firewall nft DENTRO do LXC (tabela própria; só os clientes listados chegam na 8000).
+# Exceção: o Uptime Kuma (MONITOR_IP) abre conexão TCP na 8000 para o monitor de porta por LXC
+# que o oute-infra-ops gera do catálogo; um accept antes do drop casa só essa origem e porta.
 # Necessário porque containers Docker do HOST alcançam IPs de LXC (medido em 2026-10-18); eles
 # chegam mascarados como o IP da lxdbr0 (10.173.117.1), que não está na lista. (ACL do LXD em NIC
 # de bridge não existe no LXD 5.21.)
@@ -30,6 +32,7 @@ CLIENTS="${SURREAL_CLIENT_IPS:-10.173.117.21 10.173.117.18 10.173.117.30}"
 POS_LXC="${POS_LXC:-kubo-test}"     # deve alcançar
 NEG_LXC="${NEG_LXC:-vaultwarden}"   # não pode alcançar (fora da lista)
 PORT=8000
+MONITOR_IP="${MONITOR_IP:-10.173.117.31}"   # LXC uptime-kuma: o monitor de porta por LXC (gerado do catálogo) abre TCP na ${PORT}
 
 CHECK_ONLY=0
 [ "${1:-}" = "--check" ] && CHECK_ONLY=1
@@ -98,7 +101,7 @@ chown 10001:10001 /srv/oute-surreal-db/data
 docker --version
 EOS
 
-echo ">> Firewall no LXC (nft): só ${CLIENTS} -> :${PORT}"
+echo ">> Firewall no LXC (nft): só ${CLIENTS} -> :${PORT} (+ Uptime Kuma ${MONITOR_IP}, só conexão TCP de monitor)"
 CLIENTS_CSV="$(echo "${CLIENTS}" | sed 's/ /, /g')"
 x <<EOS
 set -euo pipefail
@@ -114,6 +117,7 @@ delete table inet oute_sdb
 table inet oute_sdb {
   chain sdb_forward {
     type filter hook forward priority -10; policy accept;
+    iifname "eth0" tcp dport ${PORT} ip saddr ${MONITOR_IP} accept
     iifname "eth0" tcp dport ${PORT} ip saddr != { ${CLIENTS_CSV} } counter drop
   }
 }
