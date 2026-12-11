@@ -33,6 +33,7 @@ Medido em 2026-10-18: **containers Docker do host — inclusive a rede do agente
 - ACL do LXD não serve: o LXD 5.21 rejeita `security.acls` em NIC de bridge.
 - Barreira adotada: **firewall nft dentro do LXC** (tabela própria `inet oute_sdb`, hook `forward`, prioridade -10). Só os IPs dos LXCs clientes chegam na 8000; o resto é derrubado. Não mexe nas regras do Docker.
 - O tráfego dos containers Docker do host chega mascarado como `10.173.117.1` (IP da lxdbr0), fora da lista.
+- Exceção: o Uptime Kuma (`10.173.117.31`) abre conexão TCP na 8000 para o monitor de porta por LXC que o oute-infra-ops gera do catálogo. Um `accept` antes do `drop` casa só essa origem e porta.
 - Persistido em `/etc/nftables.conf` (`nftables.service`); sobrevive a reboot do LXC (testado).
 - `ops/provision_lxc.sh` testa o negativo a cada execução: kubo-test alcança; vaultwarden e containers Docker do host (`bridge`, `oute-agent_oute`) são bloqueados. Falha com exit 2 se algo vazar.
 - Sem sudo no host: tudo roda como `ubuntu` via `lxc`.
