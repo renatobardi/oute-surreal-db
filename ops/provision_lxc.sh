@@ -13,9 +13,12 @@
 # Isolamento: firewall nft DENTRO do LXC (tabela própria; só os clientes listados chegam na 8000).
 # Exceção: o Uptime Kuma (MONITOR_IP) abre conexão TCP na 8000 para o monitor de porta por LXC
 # que o oute-infra-ops gera do catálogo; um accept antes do drop casa só essa origem e porta.
-# Necessário porque containers Docker do HOST alcançam IPs de LXC (medido em 2026-10-18); eles
-# chegam mascarados como o IP da lxdbr0 (10.173.117.1), que não está na lista. (ACL do LXD em NIC
-# de bridge não existe no LXD 5.21.)
+# Exceção: o próprio host (HOST_GW_IP, IP da lxdbr0) chega na 8000 porque o backup semanal do
+# oute-infra-ops (ADR-0015, estratégia surreal-platform) roda no host e exporta cada ns/db por HTTP.
+# Containers Docker do HOST também chegam mascarados como esse IP (medido em 2026-10-18), mas o
+# firewall do host (oute-infra-ops, tabela inet oute_isolation) derruba docker -> lxdbr0 antes.
+# O teste de isolamento no fim confere isso a cada execução. (ACL do LXD em NIC de bridge não
+# existe no LXD 5.21.)
 # Segredos: a senha root é gerada dentro do LXC (.env, 600) e as senhas dos usuários vêm do
 # init. Ambas são mostradas UMA vez no terminal no final; guarde no cofre. Nada vai pra disco aqui.
 
@@ -32,6 +35,7 @@ CLIENTS="${SURREAL_CLIENT_IPS:-10.173.117.21 10.173.117.18 10.173.117.30}"
 POS_LXC="${POS_LXC:-kubo-test}"     # deve alcançar
 NEG_LXC="${NEG_LXC:-vaultwarden}"   # não pode alcançar (fora da lista)
 PORT=8000
+HOST_GW_IP="${HOST_GW_IP:-10.173.117.1}"   # host: backup semanal do oute-infra-ops (ADR-0015) lê a 8000 por HTTP
 MONITOR_IP="${MONITOR_IP:-10.173.117.31}"   # LXC uptime-kuma: o monitor de porta por LXC (gerado do catálogo) abre TCP na ${PORT}
 
 CHECK_ONLY=0
@@ -101,8 +105,8 @@ chown 10001:10001 /srv/oute-surreal-db/data
 docker --version
 EOS
 
-echo ">> Firewall no LXC (nft): só ${CLIENTS} -> :${PORT} (+ Uptime Kuma ${MONITOR_IP}, só conexão TCP de monitor)"
-CLIENTS_CSV="$(echo "${CLIENTS}" | sed 's/ /, /g')"
+echo ">> Firewall no LXC (nft): só ${CLIENTS} + host ${HOST_GW_IP} (backup) -> :${PORT} (+ Uptime Kuma ${MONITOR_IP}, só conexão TCP de monitor)"
+CLIENTS_CSV="$(echo "${HOST_GW_IP} ${CLIENTS}" | sed 's/ /, /g')"
 x <<EOS
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
