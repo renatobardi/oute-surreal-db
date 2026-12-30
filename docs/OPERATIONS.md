@@ -40,7 +40,7 @@ Sintoma de esquecer: o app não conecta (timeout), e o contador de drops do nft 
 
 ## 4. Adicionar projeto/namespace ou database (ambiente)
 
-Formato de `SURREAL_PROJECTS`: `projeto:db1,db2` separados por espaço, **só ambientes que existem** (ex.: `kubo:prd,test obo:prd`).
+Formato de `SURREAL_PROJECTS`: `projeto:db1,db2` separados por espaço, **só ambientes que existem** (ex.: `kubo:prd,test obo:prd oute-studio:prd`).
 
 1. Atualize o default em `.env.example` e commite (documentação).
 2. O `.env` do LXC **não** é sobrescrito pelo provisionamento: edite-o lá.

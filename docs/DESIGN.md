@@ -12,7 +12,8 @@ entram como namespace, sem novo container.
 | **kubo** (prd, test) | **dentro** | Grafo (`RELATE`/travessias), vetores HNSW, SCHEMAFULL, live queries: o caso que justifica SurrealDB |
 | **obo** (prd) | **dentro** | FTS (`search::`), vetores, `DEFINE FUNCTION`. Empate técnico com Postgres; fica por custo de reescrita |
 | hanko, frentes-engenharia, financial-control | fora → [oute-supabase-db](https://github.com/renatobardi/oute-supabase-db) | Relacionais (Postgres/SQLite) |
-| oute-agent | fora | SurrealDB próprio por decisão do ADR-08 do oute-agent (dado derivado, isolado do agente yolo). Revisão só via ADR |
+| **oute-studio** (prd) | **dentro** | O agent-studio, que saiu do oute-agent para um LXC próprio (decisão do Bardi de 2026-12-29; ADR-08 do oute-studio, "LXC próprio"). Já usa SurrealDB: entra para não manter outro. Só estado derivado, que se remonta do DuckDB dele |
+| oute-agent | fora | Vai ser desligado. O SurrealDB dele fica parado como volta até o studio novo provar que funciona |
 | vaultwarden | fora (SQLite) | Cofre isolado de propósito: não pode depender de um stack cujas senhas ele guarda |
 | studio | fora | Descontinuado |
 
@@ -24,7 +25,7 @@ Critério de entrada: o app usa de fato recursos que SurrealDB faz bem (grafo, v
 - Padrão da casa: todo projeto é um LXC com Docker dentro. Config do LXC: IP fixo `10.173.117.50`, 2 CPU, 3 GiB, `security.nesting=true`, `boot.autostart=true`, `snapshots.expiry=7d`.
 - Dentro do LXC: `docker.io` + compose v2 (`dns 1.1.1.1`), repo em `/opt/oute-surreal-db`, dados em `/srv/oute-surreal-db/data` (dono `10001:10001`).
 - Container `oute-surreal-db`: SurrealDB **v3.3.0 fixado por digest**, **engine `surrealkv`** (o RocksDB travou na carga em massa dos dados do kubo; ver `SUMMARY.md`, Achados da F3), `user 10001`, `mem_limit 2g`, `cpus 1`, porta `8000`, healthcheck `surreal is-ready`.
-- Nada é compartilhado com outro stack: rede, disco, Docker e container próprios. O `oute-surrealdb` do oute-agent não é tocado.
+- Nada é compartilhado com outro stack: rede, disco, Docker e container próprios. O `oute-surrealdb` do oute-agent não é tocado: o estado do studio não é copiado, é remontado aqui.
 
 ## Isolamento de rede
 
@@ -39,7 +40,7 @@ Medido em 2026-10-18: **containers Docker do host — inclusive a rede do agente
 - `ops/provision_lxc.sh` testa o negativo a cada execução: kubo-test alcança; vaultwarden e containers Docker do host (`bridge`, `oute-agent_oute`) são bloqueados. Falha com exit 2 se algo vazar.
 - Sem sudo no host: tudo roda como `ubuntu` via `lxc`.
 
-Clientes autorizados hoje: `10.173.117.21` (kubo-prd), `10.173.117.18` (kubo-test), `10.173.117.30` (obo-prd).
+Clientes autorizados hoje: `10.173.117.21` (kubo-prd), `10.173.117.18` (kubo-test), `10.173.117.30` (obo-prd), `10.173.117.46` (agent-studio-prd).
 
 ## Modelo de dados e acesso
 
